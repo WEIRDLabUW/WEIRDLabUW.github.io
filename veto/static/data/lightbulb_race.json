@@ -1,0 +1,147 @@
+{
+  "task": "Screw lightbulb, LEAP hand",
+  "rounds": [
+    1,
+    2,
+    3
+  ],
+  "trialsPerRound": 15,
+  "evalTrials": 20,
+  "base": 0.2,
+  "methods": [
+    {
+      "name": "VETO",
+      "cls": "veto",
+      "trials": true,
+      "train": [
+        8,
+        10,
+        6
+      ],
+      "eval": [
+        0.3,
+        0.6,
+        0.75
+      ]
+    },
+    {
+      "name": "Unguided",
+      "cls": "unguided",
+      "train": [
+        5,
+        2,
+        0
+      ],
+      "eval": [
+        0.25,
+        0.1,
+        0.15
+      ],
+      "outcomes": [
+        [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        null,
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Q-BoN",
+      "cls": "criticbon",
+      "train": [
+        1,
+        0,
+        0
+      ],
+      "eval": [
+        0.1,
+        0.0,
+        0.05
+      ],
+      "outcomes": [
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "note": "outcomes: per training trial in the order run, labelled by eye from the bulb close-up with the marker check: a trial succeeds when the bulb lights, or when the green tape's left edge ends at or past the mark where its right edge started (about 270 degrees). Unguided round 1: lit 4, 7; turned 8, 9, 11 (5/15). Q-BoN round 1: turned 14, its edge level with the mark (1/15). Rounds whose reported total is 0 show no trial reaching the mark. Unguided round 2 is null: its footage shows one success (episode 0, lit) against a reported 2/15; the nearest other trial, episode 9, stops about 25 px short of the mark. null: only the round's total is used."
+}

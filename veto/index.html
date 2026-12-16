@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PHPDMCWZVP"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-PHPDMCWZVP');
+  </script>
+  <script defer src="static/js/analytics.js?v=20261211b"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VETO: Reward-supervised world models as action verifiers</title>
+  <link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="VETO: Reward-supervised world models as action verifiers for sample-efficient RL">
+  <meta property="og:image" content="https://weirdlabuw.github.io/veto/static/video/hero_poster.jpg">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inconsolata:wdth,wght@75..125,400..900&display=swap">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="static/css/site.css?v=20261214o">
+  <link rel="stylesheet" href="static/css/method.css?v=20261122h">
+  <link rel="preload" as="image" href="static/video/reel/reel_poster.jpg?v=20261214d">
+  <script>
+    {
+      // arm the landing intro (site.css) unless motion is reduced or the page is asked to hold still
+      const q = new URLSearchParams(location.search);
+      if (!q.has('still') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.dataset.intro = '';
+        // never leave the header hidden if the page script fails to run
+        setTimeout(() => document.documentElement.classList.add('intro-go'), 3000);
+      }
+    }
+  </script>
+  <script type="module" src="static/js/main.js?v=20261214u"></script>
+</head>
+
+<body>
+
+  <nav class="toc" aria-label="Table of contents">
+    <a class="toc-brand" href="#hero" aria-label="VETO, back to the top">VET<span class="sr-only">O</span><svg
+        class="veto-o" viewBox="0 -75 79.3 80" aria-hidden="true" focusable="false">
+        <path class="ring"
+          d="M8.03 -18.16A35.5 35.5 0 0 1 55.79 -65.92L45.5 -55.63A20.3 22.28 0 0 0 19.75 -29.89ZM71.27 -50.44A35.5 35.5 0 0 1 23.51 -2.68L33.8 -12.97A20.3 22.28 0 0 0 59.55 -38.71Z" />
+        <path class="cut" d="M14.3 0.6L74.55 -59.65L65 -69.2L4.75 -8.95Z" />
+      </svg></a>
+    <details class="toc-panel" open>
+      <summary>Contents</summary>
+      <div class="toc-body">
+        <ol class="toc-links">
+          <li><a class="toc-link" href="#why"><span>Credit-assignment lag</span></a></li>
+          <li><a class="toc-lab" href="lab.html">Try it yourself <span aria-hidden="true">→</span></a></li>
+          <li><a class="toc-link" href="#method"><span>Method</span></a></li>
+          <li><a class="toc-link" href="#results"><span>Simulation</span></a></li>
+          <li class="toc-chapter"><a class="toc-link" href="#robots"><span>Real robots</span></a>
+            <ol class="toc-sub">
+              <li><a class="toc-link toc-sub-link" href="#yam"><span>Bimanual YAM</span></a></li>
+              <li><a class="toc-link toc-sub-link" href="#learning"><span>Franka (DROID)</span></a></li>
+              <li><a class="toc-link toc-sub-link" href="#dexterous"><span>Dexterous manipulation</span></a></li>
+            </ol>
+          </li>
+          <li><a class="toc-link" href="#cite"><span>Citation</span></a></li>
+        </ol>
+      </div>
+    </details>
+    <span class="toc-paper">Paper (coming soon)</span>
+    <span class="toc-code">Code (coming soon)</span>
+  </nav>
+
+  <header class="hero" id="hero">
+    <div class="hero-stage">
+      <video class="hero-video" muted playsinline loop preload="auto"
+        poster="static/video/reel/reel_poster.jpg?v=20261214d" data-sd="static/video/reel/reel_720.mp4?v=20261214d"
+        data-hd="static/video/reel/reel_1080.mp4?v=20261214d"
+        aria-label="Real-robot runs one after another, sped up between decisions: a bimanual YAM robot with a pencil case, and a LEAP hand grasping a bottle and screwing in a lightbulb"></video>
+      <svg class="overlay" aria-hidden="true"></svg>
+    </div>
+    <div class="hero-text">
+      <h1 class="wordmark"><span class="vet">VET</span><span class="sr-only">O</span><svg class="veto-o"
+          viewBox="0 -75 79.3 80" aria-hidden="true" focusable="false">
+          <path class="ring"
+            d="M8.03 -18.16A35.5 35.5 0 0 1 55.79 -65.92L45.5 -55.63A20.3 22.28 0 0 0 19.75 -29.89ZM71.27 -50.44A35.5 35.5 0 0 1 23.51 -2.68L33.8 -12.97A20.3 22.28 0 0 0 59.55 -38.71Z" />
+          <path class="cut" d="M14.3 0.6L74.55 -59.65L65 -69.2L4.75 -8.95Z" />
+        </svg></h1>
+      <p class="title">Reward-supervised world models as action verifiers for sample-efficient RL</p>
+      <p class="authors"><a href="https://pvskand.github.io/">Skand Peri</a><sup>1,2*</sup>, <a
+          href="https://matthewh6.github.io/">Matthew M Hong</a><sup>1,2*</sup>, <a
+          href="https://www.linkedin.com/in/chaoxiang-zhang-53b3332b5">Chaoxiang Zhang</a><sup>2</sup>, <a
+          href="https://worobel2.github.io/">Ross Worobel</a><sup>3</sup>, <a
+          href="https://www.linkedin.com/in/surajshiv/">Suraj Shivakumar</a><sup>2</sup>, <a
+          href="https://homes.cs.washington.edu/~fox/">Dieter Fox</a><sup>2</sup>, <a
+          href="https://www.jessezhang.net/">Jesse Zhang</a><sup>2†</sup>, <a
+          href="https://abhishekunique.github.io/">Abhishek Gupta</a><sup>2†</sup></p>
+      <p class="affils"><span class="affiliations-row"><sup>1</sup>The University of Texas at Austin
+          <sup>2</sup>University of Washington <sup>3</sup>University of Minnesota - Twin Cities</span>
+        <span class="note">* Equal contribution. <sup>†</sup> Equal advising.</span>
+      </p>
+      <p class="hero-actions"><span class="hero-paper hero-code-soon">Paper — coming soon</span><a class="hero-paper"
+          href="#cite">Citation <span aria-hidden="true">↓</span></a><span class="hero-paper hero-code-soon">Code —
+          coming soon</span></p>
+    </div>
+    <div class="hero-foot">
+      <button class="pause" type="button" aria-pressed="false">Pause</button>
+      <p class="reel-label" aria-live="polite"><span class="reel-dots" role="group" aria-label="Go to a robot"><button
+            type="button"></button><button type="button"></button><button type="button"></button></span><b></b><span
+          class="reel-task"></span></p>
+      <p class="provenance"></p>
+    </div>
+  </header>
+
+  <div class="page-layout">
+
+    <main>
+      <section class="section" id="why" aria-labelledby="why-title">
+        <h2 id="why-title">RL suffers from credit-assignment lag</h2>
+        <p>RL tends to repeat failures it has already seen instead of adjusting right away based on each outcome.
+          We call this inefficiency <span class="term" tabindex="0"
+            aria-describedby="def-credit-lag"><em>credit-assignment
+              lag</em><span class="term-def" role="tooltip" id="def-credit-lag">RL policies repeatedly reattempt failure
+              modes they
+              have already observed, because their outcomes take many updates to reach the policy.</span></span>:
+          TD-learning propagates outcome feedback slowly, so the policy keeps returning to known failures.
+          We visualize RL's credit-assignment lag in the following toy example.</p>
+        <figure class="why">
+          <ul class="why-key">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="start" cx="10" cy="10" r="6" />
+              </svg>start</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="goal"
+                  d="M12 1L14.7 8.3L22.5 8.6L16.4 13.4L18.5 20.9L12 16.6L5.5 20.9L7.6 13.4L1.5 8.6L9.3 8.3Z" />
+              </svg>goal</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true">
+                <path class="hit" d="M5 5L15 15M15 5L5 15" />
+              </svg>selection not among the best actions</li>
+          </ul>
+          <div class="why-panels">
+            <div class="why-panel" data-side="qtd">
+              <h3>Q-TD</h3>
+              <svg class="why-scene" role="img"
+                aria-label="Recorded PointMaze episodes of one task, replayed in order."></svg>
+              <p class="why-tally"><svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path class="hit" d="M5 5L15 15M15 5L5 15" />
+                </svg><span class="sr-only">selections not among the best</span>: <b>0</b></p>
+            </div>
+            <div class="why-panel" data-side="veto">
+              <h3>VETO</h3>
+              <svg class="why-scene" role="img"
+                aria-label="Recorded PointMaze episodes of one task, replayed in order."></svg>
+              <p class="why-tally"><svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path class="hit" d="M5 5L15 15M15 5L5 15" />
+                </svg><span class="sr-only">selections not among the best</span>: <b>0</b></p>
+            </div>
+            <div class="why-panel why-count">
+              <h3><span class="term" tabindex="0" aria-describedby="def-repeated">Repeated failures<span
+                    class="term-def" role="tooltip" id="def-repeated">Selections not among the best actions, made in a
+                    state where the verifier has already made the same mistake.</span></span></h3>
+              <svg class="why-chart chart" role="img"
+                aria-label="Cumulative repeated failures against episodes on this task."></svg>
+            </div>
+          </div>
+          <figcaption><button type="button" class="replay" aria-label="Replay the episodes" hidden>Replay</button><a
+              class="why-lab" href="lab.html">Pick
+              your own start and goal →</a></figcaption>
+        </figure>
+        <p><span class="m qtd">Q-TD</span> keeps returning to actions that have already failed. Its value estimates
+          learn by bootstrapping: each target comes from its own estimates, so one failure takes many updates to
+          register. <span class="m veto">VETO</span> avoids a failure almost as soon as it observes one. The difference
+          is
+          what it learns from. <span class="m veto">VETO</span> learns from supervised targets observed directly in
+          experience, the reward each
+          action attained and the state it led to, rather than from bootstrapped estimates.</p>
+        <figure class="targets">
+          <ul class="why-key">
+            <li><svg viewBox="0 0 20 20" aria-hidden="true">
+                <path class="mark-target" d="M10 2L18 10L10 18L2 10Z" />
+              </svg>target</li>
+            <li><svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="mark-pred" cx="10" cy="10" r="5.5" />
+              </svg>prediction</li>
+            <li class="targets-count">updates: <b>0</b></li>
+          </ul>
+          <div class="targets-row" data-side="qtd">
+            <p class="targets-name">Q-TD</p>
+            <div class="eq"
+              data-tex="Q(s_t,a_t)\;\leftarrow\;\textcolor{#b3261e}{r_t+\gamma\,}\underbrace{\textcolor{#b3261e}{Q(s_{t+1},a_{t+1})}}_{\text{bootstrapped estimate}}"
+              data-fallback="Q(s_t,a_t) ← r_t + γ Q(s_{t+1},a_{t+1})      (Q(s_{t+1},a_{t+1}): bootstrapped estimate)">
+            </div>
+            <svg class="targets-svg" role="img"
+              aria-label="Illustration: the TD critic's target is a bootstrapped estimate, which moves toward the recorded outcome only as the critic updates. A brace marks the distance still left as the credit-assignment lag, which takes about ten updates to close, and after twelve updates the prediction is still short of the outcome."></svg>
+          </div>
+          <div class="targets-row" data-side="veto">
+            <p class="targets-name">VETO</p>
+            <div class="eq"
+              data-tex="R_\phi(s_t,g)\;\leftarrow\;\underbrace{\textcolor{#0e7e33}{r_t}\vphantom{s_{t+1}}}_{\mathclap{\text{observed}}},\quad f_\phi(s_t,a_t)\;\leftarrow\;\underbrace{\textcolor{#0e7e33}{s_{t+1}}}_{\mathclap{\text{observed}}}"
+              data-fallback="R(s_t, g) ← r_t (observed),  f(s_t, a_t) ← s_{t+1} (observed)"></div>
+            <svg class="targets-svg" role="img"
+              aria-label="Illustration: VETO's target is the recorded outcome from the first update, and its prediction reaches it within three updates."></svg>
+          </div>
+          <figcaption hidden><button type="button" class="replay" aria-label="Replay the updates">Replay</button>
+          </figcaption>
+        </figure>
+        <p><span class="m veto">VETO</span> uses a model learned via supervised learning to propagate signal right away.
+          Unlike model-based RL
+          methods that also train the policy on the model's predictions, <span class="m veto">VETO</span> uses the model
+          only to choose actions,
+          so its RL updates stay unbiased: errors in the learned model never enter them. Next, we show how <span
+            class="m veto">VETO</span> uses
+          this model to speed up adaptation.</p>
+      </section>
+
+      <section class="section band" id="method" aria-labelledby="method-title">
+        <h2 id="method-title">How VETO works</h2>
+        <figure class="method-anim">
+          <svg class="mfig mfig-wide" role="img"
+            aria-label="One VETO decision step. The policy proposes N action chunks. The image becomes a shared initial latent state z0. Inside the world model’s latent space, smooth branches show the future latent states predicted for each action chunk; their predicted rewards add up to its score. The top K are kept, one of them is drawn at random and runs in the environment, and a reward model labels the result for the replay buffer. Then the world model and the policy update separately."></svg>
+          <svg class="mfig mfig-tall" role="img"
+            aria-label="One VETO decision step. The policy proposes N action chunks. The image becomes a shared initial latent state z0. Inside the world model’s latent space, smooth branches show the future latent states predicted for each action chunk; their predicted rewards add up to its score. The top K are kept, one of them is drawn at random and runs in the environment, and a reward model labels the result for the replay buffer. Then the world model and the policy update separately."></svg>
+        </figure>
+        <div class="method-steps" role="group" aria-label="Steps of the animation"></div>
+        <p class="method-caption" aria-live="polite"></p>
+      </section>
+
+      <section class="section wide" id="results" aria-labelledby="results-title">
+        <h2 id="results-title">VETO speeds up adaptation</h2>
+        <p>In simulation, <span class="m veto">VETO</span> improves both <a class="m dsrl"
+            href="https://diffusion-steering.github.io/">DSRL</a> and
+          <a class="m tmrl" href="https://weirdlabuw.github.io/tmrl/">TMRL</a> across
+          5 robot manipulation tasks and outperforms both model-free and model-based baselines.
+        </p>
+        <figure class="afig full" id="fig-7">
+          <div class="method-filter" hidden>
+            <div class="method-switch" role="group" aria-label="Baseline family" data-family="model-free">
+              <button type="button" data-family="model-free" aria-pressed="true"
+                aria-controls="fig-7-panels">Model-free</button>
+              <button type="button" data-family="model-based" aria-pressed="false"
+                aria-controls="fig-7-panels">Model-based</button>
+            </div>
+          </div>
+          <ul class="afig-key" aria-label="Methods">
+            <li data-series="veto_dsrl" style="--c: var(--veto-q)"><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <rect x="13.6" y="2.6" width="6.8" height="6.8" />
+              </svg>VETO-DSRL</li>
+            <li data-series="veto_tmrl" style="--c: var(--veto-r)"><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <path d="M17 1.4L21.4 9.4H12.6Z" />
+              </svg>VETO-TMRL</li>
+            <li data-series="dsrl" style="--c: var(--dsrl)"><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" stroke-dasharray="7 3 2 3" />
+                <rect x="13.6" y="2.6" width="6.8" height="6.8" />
+              </svg>DSRL</li>
+            <li data-series="tmrl" style="--c: var(--tmrl)"><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" stroke-dasharray="6 4" />
+                <path d="M17 1.4L21.4 9.4H12.6Z" />
+              </svg>TMRL</li>
+            <li data-series="newt" style="--c: var(--newt)" hidden><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <path d="M17 10.6L21.4 2.6H12.6Z" />
+              </svg>Newt</li>
+            <li data-series="fowm" style="--c: var(--fowm)" hidden><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <path d="M17 1.4L21.6 6L17 10.6L12.4 6Z" />
+              </svg>FOWM</li>
+            <li data-series="dyna" style="--c: var(--dyna)" hidden><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <circle cx="17" cy="6" r="3.6" />
+              </svg>Dyna</li>
+            <li data-series="qbon" style="--c: var(--qbon)" hidden><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" />
+                <path d="M15.3 1.4h3.4v2.9h2.9v3.4h-2.9v2.9h-3.4v-2.9h-2.9V4.3h2.9Z" />
+              </svg>Q-BoN</li>
+            <li data-series="base" style="--c: var(--base)"><svg viewBox="0 0 34 12" aria-hidden="true">
+                <line x1="1" y1="6" x2="33" y2="6" stroke-dasharray="1 3" />
+              </svg>Base policy</li>
+          </ul>
+          <div class="sim-axes">
+            <span class="sim-ylabel" aria-hidden="true">Success rate</span>
+            <div class="afig-panels cols-5" id="fig-7-panels">
+              <div class="sim-panel" data-task-id="can">
+                <div class="sim-head">
+                  <div class="sim-thumb">
+                    <div class="task-preview">
+                      <video id="vid-task-can" muted playsinline loop preload="none"
+                        data-src="static/video/robomimic/task-can.mp4" poster="static/video/robomimic/task-can.jpg"
+                        aria-label="Successful expert demonstration: Put the can in the bin."></video>
+                      <img class="task-poster" src="static/video/robomimic/task-can.jpg" alt="" width="448" height="448"
+                        loading="lazy">
+                      <button class="task-control" type="button"
+                        aria-label="Open the demonstration video: Put the can in the bin"
+                        data-task="Put the can in the bin"></button>
+                    </div>
+                  </div>
+                  <p class="sim-name"><span class="name">Put the can in the bin</span><span class="kind">Robomimic
+                      Can</span></p>
+                </div>
+                <svg class="chart" role="img"
+                  aria-label="Robosuite Can: success rate against environment steps; at 100,000 steps VETO-DSRL 78% and DSRL 63%; the base policy 55%."></svg>
+              </div>
+              <div class="sim-panel" data-task-id="square">
+                <div class="sim-head">
+                  <div class="sim-thumb">
+                    <div class="task-preview">
+                      <video id="vid-task-square" muted playsinline loop preload="none"
+                        data-src="static/video/robomimic/task-square.mp4"
+                        poster="static/video/robomimic/task-square.jpg"
+                        aria-label="Successful expert demonstration: Place the square nut on the peg."></video>
+                      <img class="task-poster" src="static/video/robomimic/task-square.jpg" alt="" width="448"
+                        height="448" loading="lazy">
+                      <button class="task-control" type="button"
+                        aria-label="Open the demonstration video: Place the square nut on the peg"
+                        data-task="Place the square nut on the peg"></button>
+                    </div>
+                  </div>
+                  <p class="sim-name"><span class="name">Place the square nut on the peg</span><span
+                      class="kind">Robomimic Square</span></p>
+                </div>
+                <svg class="chart" role="img"
+                  aria-label="Robosuite Square: success rate against environment steps; at 100,000 steps VETO-DSRL 70% and DSRL 60%; the base policy 50%."></svg>
+              </div>
+              <div class="sim-panel" data-task-id="goal2">
+                <div class="sim-head">
+                  <div class="sim-thumb">
+                    <div class="task-preview">
+                      <video id="vid-task-goal2" muted playsinline loop preload="none"
+                        data-src="static/video/libero/native/task-goal2-preview.mp4"
+                        poster="static/video/libero/native/task-goal2.jpg"
+                        aria-label="Successful demonstration: Put the wine bottle on the cabinet."></video>
+                      <img class="task-poster" src="static/video/libero/native/task-goal2.jpg" alt="" width="1024"
+                        height="1024" loading="lazy">
+                      <button class="task-control" type="button"
+                        aria-label="Open the demonstration video: Put the wine bottle on the cabinet"
+                        data-task="Put the wine bottle on the cabinet"></button>
+                    </div>
+                  </div>
+                  <p class="sim-name"><span class="name">Put the wine bottle on the cabinet</span><span
+                      class="kind">LIBERO Goal-2</span></p>
+                </div>
+                <svg class="chart" role="img"
+                  aria-label="LIBERO Goal-2: success rate against environment steps; at 500,000 steps VETO-TMRL 95%, VETO-DSRL 0%, TMRL 69% and DSRL 0%; the base policy 31%."></svg>
+              </div>
+              <div class="sim-panel" data-task-id="goal6">
+                <div class="sim-head">
+                  <div class="sim-thumb">
+                    <div class="task-preview">
+                      <video id="vid-task-goal6" muted playsinline loop preload="none"
+                        data-src="static/video/libero/native/task-goal6-preview.mp4"
+                        poster="static/video/libero/native/task-goal6.jpg"
+                        aria-label="Successful demonstration: Put the cream cheese in the bowl."></video>
+                      <img class="task-poster" src="static/video/libero/native/task-goal6.jpg" alt="" width="1024"
+                        height="1024" loading="lazy">
+                      <button class="task-control" type="button"
+                        aria-label="Open the demonstration video: Put the cream cheese in the bowl"
+                        data-task="Put the cream cheese in the bowl"></button>
+                    </div>
+                  </div>
+                  <p class="sim-name"><span class="name">Put the cream cheese in the bowl</span><span
+                      class="kind">LIBERO
+                      Goal-6</span></p>
+                </div>
+                <svg class="chart" role="img"
+                  aria-label="LIBERO Goal-6: success rate against environment steps; at 500,000 steps VETO-TMRL 78%, VETO-DSRL 6%, TMRL 44% and DSRL 0%; the base policy 43%."></svg>
+              </div>
+              <div class="sim-panel" data-task-id="spatial4">
+                <div class="sim-head">
+                  <div class="sim-thumb">
+                    <div class="task-preview">
+                      <video id="vid-task-spatial4" muted playsinline loop preload="none"
+                        data-src="static/video/libero/native/task-spatial4-preview.mp4"
+                        poster="static/video/libero/native/task-spatial4.jpg"
+                        aria-label="Successful demonstration: Move the bowl from the top drawer to the plate."></video>
+                      <img class="task-poster" src="static/video/libero/native/task-spatial4.jpg" alt="" width="1024"
+                        height="1024" loading="lazy">
+                      <button class="task-control" type="button"
+                        aria-label="Open the demonstration video: Move the bowl from the top drawer to the plate"
+                        data-task="Move the bowl from the top drawer to the plate"></button>
+                    </div>
+                  </div>
+                  <p class="sim-name"><span class="name">Move the bowl from the top drawer to the plate</span><span
+                      class="kind">LIBERO Spatial-4</span></p>
+                </div>
+                <svg class="chart" role="img"
+                  aria-label="LIBERO Spatial-4: success rate against environment steps; at 500,000 steps VETO-TMRL 61%, VETO-DSRL 23%, TMRL 33% and DSRL 0%; the base policy 48%."></svg>
+              </div>
+            </div>
+            <span class="sim-xlabel" aria-hidden="true">Environment steps</span>
+          </div>
+          <img class="afig-fallback" src="static/img/paper/fig7.webp"
+            alt="Paper Fig. 7: success rate against environment steps on Can, Square, Goal-2, Goal-6 and Spatial-4 for the base policy, DSRL, TMRL, Newt, FOWM, Dyna, Q-BoN, VETO-DSRL and VETO-TMRL"
+            width="2200" height="600" loading="lazy">
+          <figcaption hidden><button type="button" class="replay" aria-label="Replay Fig. 7">Replay</button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="section film wide" id="robots" aria-labelledby="robots-title">
+        <h2 id="robots-title">Adapting robot foundation models in real</h2>
+        <p>On three real-world platforms, <span class="m veto">VETO</span> adapts pretrained robot foundation models to
+          a
+          new task faster than collecting with no verifier or with a TD-trained critic.</p>
+        <details class="protocol">
+          <summary>Experimental details</summary>
+          <ol class="protocol-steps">
+            <li><b>Warmup.</b> The base policy runs on its own for 10 episodes. <span class="m veto">VETO</span>’s world
+              model and <span class="m qbon">Q‑BoN</span>’s critic are trained from scratch on them.</li>
+            <li><b>Training rounds.</b> At each step, <span class="m veto">VETO</span> and <span
+                class="m qbon">Q‑BoN</span> sample 16 candidate
+              action chunks, keep their top
+              4 and execute one at random. Both update their verifier after every episode.</li>
+            <li><b>Between rounds.</b> A small noise policy is refit on every successful episode so far and steers the
+              frozen base policy in the next round. The base policy’s weights never change.</li>
+            <li><b>Evaluation.</b> After each round, the refit policy runs 20 trials with no verifier. These are the
+              success rates in the charts.</li>
+          </ol>
+          <dl class="protocol-baselines">
+            <dt><span class="m unguided">Unguided</span></dt>
+            <dd>Executes the policy’s own action, with no filtering.</dd>
+            <dt><span class="m qbon">Q‑BoN</span></dt>
+            <dd>Filters like <span class="m veto">VETO</span>, but ranks candidates with a TD-trained critic instead of
+              the world model.</dd>
+          </dl>        </details>
+        <div id="fig-9">
+          <article class="robot-experiment" id="yam" aria-labelledby="yam-title">
+            <h3 id="yam-title">Bimanual YAM<span class="task-line"><span class="task-tag">Task</span>Pen in Pencil
+                Case</span></h3>
+            <p>Each method initializes with <a href="https://flex-pi.github.io/">Flex-π</a>, a 6B-parameter world-action
+              model (WAM).
+              The task is long-horizon (~100 s) with multiple stages: grasping and opening the zipper of a deformable
+              pencil case, picking up the pen, placing it inside, and closing the zipper.</p>
+            <div class="robot-result-row">
+
+              <figure class="compare" id="yam-compare" data-compare="yam">
+                <div class="compare-labels"><span>Unguided</span><span><b class="m veto">VETO</b></span></div>
+                <div class="compare-stage" role="button" tabindex="0" aria-label="Show the comparison larger"
+                  aria-expanded="false">
+                  <video muted playsinline preload="none" data-compare-src="static/video/compare/yam.mp4?v=20261208c"
+                    poster="static/video/compare/yam.jpg?v=20261208c"
+                    aria-label="One above the other at real speed, wide view of the table and both arms. Above, an unguided run pinches the zipper tab and pulls without holding the case, so the case drags along still zipped, and the run ends. Below, a VETO run holds the case down with one arm while the other unzips it, picks up the pen and pushes it in; the pen slips out onto the table, is picked up and put in again, and both arms zip the case closed."></video>
+                  <div class="compare-marks" aria-hidden="true"></div>
+                </div>
+                <div class="compare-lines">
+                  <p class="compare-line"></p>
+                  <p class="compare-line"></p>
+                </div>
+                <div class="compare-bar">
+                  <button type="button" class="compare-play" aria-pressed="false">Play</button>
+                  <div class="compare-track" aria-hidden="true"><i class="compare-progress"></i></div>
+                  <span class="compare-speed">1× speed</span>
+                </div>
+                <p class="compare-caption sr-only" aria-live="polite"></p>
+              </figure>
+              <div class="robot-under">
+                <figure class="afig robot-chart" id="fig-9-yam">
+                  <div class="afig-panels"><svg class="chart" role="img"
+                      aria-label="YAM with Flex-π: from the base policy's 20%, unguided collection evaluates at 20%, 15%, 25%, and 25% after 15, 30, 50, and 70 trials. Q-BoN evaluates at 5%, 10%, 15%, and 25%. VETO evaluates at 15%, 25%, 45%, and 55%."></svg>
+                  </div>
+                  <p class="afig-fallback">Final success: unguided 25%, Q-BoN 25%, VETO 55%.</p>
+                  <figcaption class="replay-only" hidden><button type="button" class="replay"
+                      aria-label="Replay Fig. 9, YAM">Replay</button></figcaption>
+                </figure>
+              </div>
+            </div>
+          </article>
+          <article class="robot-experiment" id="learning" aria-labelledby="droid-title">
+            <h3 id="droid-title">Franka (DROID)<span class="task-line"><span class="task-tag">Task</span>Pick and Place
+                Bowl</span></h3>
+
+            <p>The robot takes a bowl out of a dish rack and places it on the table. All three methods start from
+              <a href="https://www.pi.website/blog/pi0">π<sub>0</sub>-DROID</a> as their base policy. Initially,
+              π<sub>0</sub>-DROID often grabs the rack or a nearby object instead. <span class="m veto">VETO</span>
+              stops these erroneous behaviors early on during training, so it collects successful trials sooner.
+            </p>
+            <div class="dex-panels droid-showcase">
+              <figure class="dex-panel droid-demo" data-name="Pick and place bowl">
+                <h5 class="dex-panel-title">Task</h5>
+                <div class="zoom-stage" role="button" tabindex="0" aria-label="Show the clip larger"><video muted
+                    playsinline loop preload="none" data-src="static/video/droid/task.mp4?v=20261214a"
+                    poster="static/video/droid/task.jpg?v=20261214a"
+                    aria-label="A Franka arm reaches into a dish rack, grasps a pink bowl, lifts it out and sets it down on the table."></video>
+                </div>
+              </figure>
+              <figure class="afig robot-chart dex-panel" id="fig-9-droid">
+                <h5 class="dex-panel-title">Evaluation</h5>
+                <div class="afig-panels"><svg class="chart" role="img"
+                    aria-label="DROID bowl task with π0: from the base policy's 20%, over 20 evaluation trials after 15, 30, and 45 training trials, unguided collection evaluates at 65%, 50%, and 70%; Q-BoN at 50%, 50%, and 50%; VETO at 70%, 55%, and 85%."></svg>
+                </div>
+                <p class="afig-fallback">At 45 training trials: unguided 70%, Q-BoN 50%, VETO 85%.</p>
+                <figcaption class="replay-only" hidden><button type="button" class="replay"
+                    aria-label="Replay the DROID chart">Replay</button></figcaption>
+              </figure>
+            </div>
+            <section class="droid-recovery" id="franka-recovery" aria-labelledby="recovery-title">
+              <h4 id="recovery-title">VETO ranks π<sub>0</sub>'s recovery actions higher early on during adaptation</h4>
+              <p>The robot often gets stuck between the walls of the dish rack. Early in training (round
+                1, episode 2),
+                <span class="m qbon">Q‑BoN</span> repeats the same motion and stays stuck.
+                With <span class="m veto">VETO</span>, the same frozen π<sub>0</sub> recovers and takes the bowl out.
+              </p>
+              <div class="compare-views eval-tabs" role="group" aria-label="View">
+                <button type="button" data-view="replay-compare" aria-pressed="true">Action rankings</button>
+                <button type="button" data-view="recovery-compare" aria-pressed="false">Robot behavior</button>
+              </div>
+              <figure class="compare" id="replay-compare" data-compare="replay">
+                <div class="compare-stage" role="button" tabindex="0" aria-label="Show the replay larger"
+                  aria-expanded="false">
+                  <video muted playsinline preload="none" data-compare-src="static/video/compare/replay.mp4?v=20261214a"
+                    poster="static/video/compare/replay.jpg?v=20261214a"
+                    aria-label="One frame, at real speed. The outside camera shows Q-BoN stall beside the bowl in the rack; the picture fades into a simulation of the same run. Three times the simulation freezes and moves in on the gripper: sixteen proposed motions fan out from it, one drawn orange for the critic’s choice, then one drawn green for VETO’s choice; the camera moves back and VETO’s choice is played out, the gripper going down to the bowl, before the critic’s run resumes. The picture fades back to the real recording, where the bowl is still in the rack."></video>
+                  <div class="compare-marks" aria-hidden="true"></div>
+                </div>
+                <div class="compare-lines">
+                  <p class="compare-line"></p>
+                </div>
+                <div class="compare-bar">
+                  <button type="button" class="compare-play" aria-pressed="false">Play</button>
+                  <div class="compare-track" aria-hidden="true"><i class="compare-progress"></i></div>
+                  <span class="compare-speed"></span>
+                </div>
+                <p class="compare-caption sr-only" aria-live="polite"></p>
+              </figure>
+              <figure class="compare" id="recovery-compare" data-compare="recovery" hidden>
+                <div class="compare-labels"><span>Q-BoN</span><span><b class="m veto">VETO</b></span></div>
+                <div class="compare-stage" role="button" tabindex="0" aria-label="Show the comparison larger"
+                  aria-expanded="false">
+                  <video muted playsinline preload="none"
+                    data-compare-src="static/video/compare/recovery.mp4?v=20261031w"
+                    poster="static/video/compare/recovery.jpg"
+                    aria-label="Side by side at real speed, outside camera with a wrist-camera inset: both robots stall beside the bowl. On the left, Q-BoN knocks the bowl up, it falls back, and it repeats the same motion until the end. On the right, VETO, with the same frozen pi-zero, grasps the bowl and lifts it out of the rack."></video>
+                  <div class="compare-marks" aria-hidden="true"></div>
+                </div>
+                <div class="compare-lines">
+                  <p class="compare-line"></p>
+                  <p class="compare-line"></p>
+                </div>
+                <div class="compare-bar">
+                  <button type="button" class="compare-play" aria-pressed="false">Play</button>
+                  <div class="compare-track" aria-hidden="true"><i class="compare-progress"></i></div>
+                  <span class="compare-speed">1× speed</span>
+                </div>
+                <p class="compare-caption sr-only" aria-live="polite"></p>
+              </figure>
+            </section>
+          </article>
+          <article class="robot-experiment" id="dexterous" aria-labelledby="dexterous-title">
+            <h3 id="dexterous-title">LEAP Hand<span class="task-line"><span class="task-tag">Tasks</span>Grasp
+                Bottle<span class="task-and"> · </span>Screw Lightbulb</span></h3>
+            <p>We evaluate on a dexterous LEAP hand with two tasks adopted from the <a
+                href="https://weirdlabuw.github.io/score/">SCORE</a> suite.</p>
+            <div class="dex-runs-head">
+              <h4 id="dex-runs-title">VETO learns both dexterous manipulation tasks faster</h4>
+              <p>Each method adapts the base policy over three rounds of 15 real-world training trials. Under each task,
+                its evaluation success after each round.</p>
+            </div>
+            <div class="dex-videos dex-tasks">
+              <div class="dex-task">
+                <h5 class="dex-task-name">Grasp bottle</h5>
+                <figure class="dex-demo" data-name="Grasp bottle">
+                  <div class="zoom-stage" role="button" tabindex="0" aria-label="Show the clip larger"><video muted
+                      playsinline loop preload="none"
+                      data-src="static/video/dexterous/bottle_grasp_real.mp4?v=20261214a"
+                      poster="static/video/dexterous/bottle_grasp_real.jpg?v=20261214a"
+                      aria-label="A robot arm with a dexterous hand reaches down to a bottle lying on a table, grasps it and lifts it."></video>
+                  </div>
+                </figure>
+                <figure class="afig robot-chart dex-panel" id="fig-9-dexterous">
+                  <div class="afig-panels"><svg class="chart" role="img"
+                      aria-label="Grasp bottle: from the base policy's 10%, Q-BoN evaluates at 30%, 20%, and 30% after 15, 30, and 45 training trials. VETO evaluates at 10%, 50%, and 70%."></svg>
+                  </div>
+                  <p class="afig-fallback">At 45 training trials: Q-BoN 30%, VETO 70%.</p>
+                  <figcaption class="replay-only" hidden><button type="button" class="replay"
+                      aria-label="Replay the dexterous manipulation chart">Replay</button></figcaption>
+                </figure>
+              </div>
+              <div class="dex-task">
+                <h5 class="dex-task-name">Screw lightbulb</h5>
+                <figure class="dex-demo" data-name="Screw lightbulb">
+                  <div class="zoom-stage" role="button" tabindex="0" aria-label="Show the clip larger"><video muted
+                      playsinline loop preload="none" data-src="static/video/dexterous/lightbulb_real.mp4?v=20261214a"
+                      poster="static/video/dexterous/lightbulb_real.jpg?v=20261214a"
+                      aria-label="A robot arm with a dexterous hand closes its fingers around a lightbulb standing in a socket on a table and turns it until the bulb lights."></video>
+                  </div>
+                </figure>
+                <figure class="afig robot-chart dex-panel" id="fig-9-lightbulb">
+                  <div class="afig-panels"><svg class="chart" role="img"
+                      aria-label="Screw lightbulb: from the base policy's 20%, over 20 evaluation trials after 15, 30, and 45 training trials, unguided collection evaluates at 25%, 10%, and 15%; Q-BoN at 10%, 0%, and 5%; VETO at 30%, 60%, and 75%."></svg>
+                  </div>
+                  <p class="afig-fallback">At 45 training trials: unguided 15%, Q-BoN 5%, VETO 75%.</p>
+                  <figcaption class="replay-only" hidden><button type="button" class="replay"
+                      aria-label="Replay the screw lightbulb chart">Replay</button></figcaption>
+                </figure>
+              </div>
+            </div>
+            <section class="dex-train" aria-labelledby="dex-train-bulb">
+              <div class="dex-runs-head">
+                <h4 id="dex-train-bulb">Screw Lightbulb full training runs</h4>
+                <p>We visualize the training progression of each method over three rounds. <span
+                    class="m veto">VETO</span> succeeds over three
+                  times
+                  more than either baseline, with its evaluation success rates rising every round.</p>
+              </div>
+              <figure class="race" id="lightbulb-race" data-race="lightbulb-race">
+                <div class="race-stage">
+                  <video muted playsinline preload="none" data-src="static/video/compare/race_lightbulb.mp4?v=20261214c"
+                    data-slow-src="static/video/compare/race_lightbulb_slow.mp4?v=20261214a"
+                    poster="static/video/compare/race_lightbulb.jpg?v=20261214c"
+                    aria-label="Training trials on the screw lightbulb task at about 32x speed, three rounds back to back: VETO's on the left, then unguided collection's, then Q-BoN's, trial by trial."></video>
+                  <span class="race-label veto">VETO</span>
+                  <span class="race-label unguided">Unguided</span>
+                  <span class="race-label bon">Q-BoN</span>
+                </div>
+                <div class="race-bar">
+                  <button type="button" class="race-play" aria-pressed="false">Play</button>
+                  <div class="race-track" aria-hidden="true"><i class="race-progress"></i></div>
+                  <div class="race-speeds" role="group" aria-label="Playback speed"><button type="button"
+                      data-speed="32" aria-pressed="true">32×</button><button type="button" data-speed="4"
+                      aria-pressed="false">4×</button><button type="button" data-speed="1"
+                      aria-pressed="false">1×</button></div>
+                </div>
+                <div class="race-table">
+                  <h5 class="dex-panel-title">Successful training trials</h5>
+                  <svg class="race-curve" role="img"
+                    aria-label="Screw lightbulb: successful training trials so far against training trials run. After 45 trials, VETO has 24, unguided collection 7, Q-BoN 1. Evaluation success after rounds 1, 2 and 3: VETO 30%, 60%, 75%; unguided 25%, 10%, 15%; Q-BoN 10%, 0%, 5%."></svg>
+                  <p class="race-key">Marked at each round's end: evaluation success after that round.</p>
+                </div>
+              </figure>
+            </section>
+          </article>
+        </div>
+      </section>
+
+
+      <section class="section" id="cite" aria-labelledby="paper-credit-title">
+        <div class="paper-credits" aria-labelledby="paper-credit-title">
+          <h3 id="paper-credit-title">VETO: Reward-Supervised World Models as Action Verifiers for Sample-Efficient RL
+          </h3>
+          <p class="paper-author-list"><span><a href="https://pvskand.github.io/">Skand
+                Peri</a><sup>1,2*</sup></span><span><a href="https://matthewh6.github.io/">Matthew M
+                Hong</a><sup>1,2*</sup></span><span><a
+                href="https://www.linkedin.com/in/chaoxiang-zhang-53b3332b5">Chaoxiang
+                Zhang</a><sup>2</sup></span><span><a href="https://worobel2.github.io/">Ross
+                Worobel</a><sup>3</sup></span><span><a href="https://www.linkedin.com/in/surajshiv/">Suraj
+                Shivakumar</a><sup>2</sup></span><span><a href="https://homes.cs.washington.edu/~fox/">Dieter
+                Fox</a><sup>2</sup></span><span><a href="https://www.jessezhang.net/">Jesse
+                Zhang</a><sup>2†</sup></span><span><a href="https://abhishekunique.github.io/">Abhishek
+                Gupta</a><sup>2†</sup></span></p>
+          <div class="paper-affiliations">
+            <p><span><sup>1</sup> The University of Texas at Austin</span><span><sup>2</sup> University of
+                Washington</span><span><sup>3</sup> University of Minnesota – Twin Cities</span></p>
+            <p class="paper-contributions">* Equal contribution &nbsp; · &nbsp; <sup>†</sup> Equal advising</p>
+          </div>
+        </div>
+
+        <div class="citation-tools">
+          <div class="bib">
+            <button id="copy-bib" type="button">Copy</button>
+            <pre id="bibtex">@misc{peri2026veto,
+  title  = {VETO: Reward-Supervised World Models as Action Verifiers for Sample-Efficient RL},
+  author = {Peri, Skand and Hong, Matthew M and Zhang, Chaoxiang and Worobel, Ross and Shivakumar, Suraj and Fox, Dieter and Zhang, Jesse and Gupta, Abhishek},
+  year   = {2026}
+}</pre>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+  </div>
+  <footer class="closer" aria-label="VETO closing visual">
+
+    <div class="closer-copy">
+      <p class="closer-word"><span class="closer-vet">VET</span><span class="sr-only">O</span><svg class="veto-o"
+          viewBox="0 -75 79.3 80" aria-hidden="true" focusable="false">
+          <path class="ring"
+            d="M8.03 -18.16A35.5 35.5 0 0 1 55.79 -65.92L45.5 -55.63A20.3 22.28 0 0 0 19.75 -29.89ZM71.27 -50.44A35.5 35.5 0 0 1 23.51 -2.68L33.8 -12.97A20.3 22.28 0 0 0 59.55 -38.71Z" />
+          <path class="cut" d="M14.3 0.6L74.55 -59.65L65 -69.2L4.75 -8.95Z" />
+        </svg></p>
+    </div>
+  </footer>
+
+  <dialog class="video-dialog" aria-labelledby="video-dialog-title">
+    <div class="video-dialog-head">
+      <h2 id="video-dialog-title"></h2><button type="button" class="video-close" aria-label="Close video">Close <span
+          aria-hidden="true">×</span></button>
+    </div>
+    <video controls muted playsinline preload="none"></video>
+    <p class="video-dialog-note"></p>
+  </dialog>
+</body>
+
+</html>

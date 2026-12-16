@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PHPDMCWZVP"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-PHPDMCWZVP');
+  </script>
+  <script defer src="static/js/analytics.js?v=20261211b"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Train it yourself · VETO</title>
+  <meta name="description"
+    content="Pick a start and a goal in PointMaze and watch a TD critic and VETO learn in your browser.">
+  <link rel="icon" href="static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inconsolata:wdth,wght@75..125,400..900&display=swap">
+  <link rel="stylesheet" href="static/css/site.css?v=20261210c">
+  <link rel="stylesheet" href="static/css/lab.css?v=20261122e">
+  <script type="module">
+    import { initLab } from './static/js/lab/lab.js?v=20261122i';
+    initLab(document.querySelector('figure.lab'), { workerUrl: new URL('./static/js/lab/worker.js?v=20261122c', import.meta.url) });
+  </script>
+</head>
+
+<body>
+  <main class="lab-page">
+    <p class="lab-back"><a href="./#why">← VETO</a></p>
+    <h1>Train it yourself</h1>
+    <p class="lab-lede">Pick a start and a goal. A TD critic and VETO then each learn from scratch,
+      ranking 16 proposed actions at every decision. A red × indicates that an action was not among the best.</p>
+    <figure class="why lab">
+      <div class="lab-pick">
+        <svg class="why-scene lab-map" role="img" aria-label="PointMaze map with a start and a goal you can move"></svg>
+        <p class="lab-hint" aria-live="polite"></p>
+      </div>
+      <div class="lab-progress" hidden>
+        <div class="lab-bar" role="progressbar" aria-label="Training" aria-valuemin="0" aria-valuemax="40"
+          aria-valuenow="0"><span class="lab-trained"></span><span class="lab-next"></span><span
+            class="lab-shown"></span></div>
+        <span class="lab-status"></span>
+      </div>
+      <ul class="why-key" hidden>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle class="start" cx="10" cy="10" r="6" />
+          </svg>start</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="goal"
+              d="M12 1L14.7 8.3L22.5 8.6L16.4 13.4L18.5 20.9L12 16.6L5.5 20.9L7.6 13.4L1.5 8.6L9.3 8.3Z" />
+          </svg>goal</li>
+        <li><svg viewBox="0 0 20 20" aria-hidden="true">
+            <path class="hit" d="M5 5L15 15M15 5L5 15" />
+          </svg>selection not among the best actions</li>
+      </ul>
+      <div class="why-panels" hidden>
+        <div class="why-panel" data-side="qtd">
+          <h3>Q-TD</h3>
+          <svg class="why-scene" role="img"
+            aria-label="Episodes ranked by the TD critic, drawn as they are collected."></svg>
+          <svg class="why-row" aria-hidden="true"></svg>
+          <p class="why-tally"><svg viewBox="0 0 20 20" aria-hidden="true">
+              <path class="hit" d="M5 5L15 15M15 5L5 15" />
+            </svg><span class="sr-only">selections not among the best</span>: <b>0</b></p>
+        </div>
+        <div class="why-panel" data-side="veto">
+          <h3>VETO</h3>
+          <svg class="why-scene" role="img" aria-label="Episodes ranked by VETO, drawn as they are collected."></svg>
+          <svg class="why-row" aria-hidden="true"></svg>
+          <p class="why-tally"><svg viewBox="0 0 20 20" aria-hidden="true">
+              <path class="hit" d="M5 5L15 15M15 5L5 15" />
+            </svg><span class="sr-only">selections not among the best</span>: <b>0</b></p>
+        </div>
+        <div class="why-panel why-count">
+          <h3>Repeated failures</h3>
+          <svg class="why-chart chart" role="img" aria-label="Cumulative repeated failures against episodes."></svg>
+        </div>
+      </div>
+      <figcaption>
+        <button type="button" class="lab-train">Train</button>
+        <button type="button" class="lab-stop" hidden>Stop</button>
+        <button type="button" class="lab-replay" hidden>Replay</button>
+        <button type="button" class="lab-new" hidden>New start and goal</button>
+      </figcaption>
+    </figure>
+    <p class="lab-note">This is a small re-implementation of the paper's credit-assignment-lag experiment.</p>
+  </main>
+</body>
+
+</html>
